@@ -70,6 +70,31 @@ class Line(tk.Frame):
         self.entry.focus_set()
 
 
+class Button(tk.Frame):
+    """A square button. The frame is its border, because Windows doesn't draw one on flat buttons."""
+
+    def __init__(self, ui: "Theme", parent, text: str, command, main: bool) -> None:
+        p, s = ui.p, ui.s
+        super().__init__(parent, bg=p["text"], padx=s(1.4), pady=s(1.4))
+        fill, ink = (p["text"], p["bg"]) if main else (p["bg"], p["text"])
+        over, over_ink = (p["accent"], p["on_accent"]) if main else (mix(p["bg"], p["text"], .10), ink)
+        self.inner = b = tk.Button(
+            self, text=text, command=command, font=ui.font(17, "bold") if main else ui.font(14), cursor="hand2",
+            bg=fill, fg=ink, activebackground=over, activeforeground=over_ink, disabledforeground=mix(fill, ink, .55),
+            relief="flat", bd=0, highlightthickness=0, padx=s(20 if main else 11), pady=s(6 if main else 1))
+        b.pack(fill="both", expand=True)
+        b.bind("<Enter>", lambda _e: str(b["state"]) == "normal" and b.configure(bg=over, fg=over_ink))
+        b.bind("<Leave>", lambda _e: b.configure(bg=fill, fg=ink))
+        b.bind("<FocusIn>", lambda _e: tk.Frame.configure(self, bg=p["accent"]))
+        b.bind("<FocusOut>", lambda _e: tk.Frame.configure(self, bg=p["text"]))
+
+    def configure(self, **options) -> None:
+        self.inner.configure(**options)
+
+    def __getitem__(self, key: str):
+        return self.inner[key]
+
+
 class Theme:
     """Palette keys: bg, text, dim, line, accent, on_accent, ok, warn, err."""
 
@@ -204,18 +229,8 @@ class Theme:
     def line(self, parent, var: tk.StringVar, width: int = 20, px: int = 15, **more) -> Line:
         return Line(self, parent, var, width, px, **more)
 
-    def button(self, parent, text: str, command, main: bool = False) -> tk.Button:
-        p, s = self.p, self.s
-        fill, ink = (p["text"], p["bg"]) if main else (p["bg"], p["text"])
-        over = p["accent"] if main else mix(p["bg"], p["text"], .10)
-        b = tk.Button(parent, text=text, command=command, font=self.font(17 if main else 14, *(["bold"] if main else [])),
-                      bg=fill, fg=ink, activebackground=over, activeforeground=p["on_accent"] if main else ink,
-                      disabledforeground=mix(fill, ink, .55), relief="flat", bd=0, cursor="hand2",
-                      highlightthickness=s(1.5), highlightbackground=p["text"], highlightcolor=p["accent"],
-                      padx=s(20 if main else 11), pady=s(6 if main else 1))
-        b.bind("<Enter>", lambda _e: str(b["state"]) == "normal" and b.configure(bg=over, fg=p["on_accent"] if main else ink))
-        b.bind("<Leave>", lambda _e: b.configure(bg=fill, fg=ink))
-        return b
+    def button(self, parent, text: str, command, main: bool = False) -> "Button":
+        return Button(self, parent, text, command, main)
 
     def log(self, parent, placeholder: str, height: int = 5) -> tk.Text:
         """Read-only text with a scrollbar that hides when it isn't needed.

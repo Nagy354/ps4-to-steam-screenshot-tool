@@ -120,7 +120,7 @@ class App(tk.Tk):
         ui.label(ids, "Game's App ID").pack(side="left", padx=(0, s(10)))
         self.app_id_entry = ui.line(ids, self.app_id_var, 9)
         self.app_id_entry.pack(side="left")
-        ui.label(ids, "the number in its store address", 14, "dim").pack(side="left", padx=s(10))
+        ui.label(ids, "from its store address", 14, "dim").pack(side="left", padx=s(10))
 
         opts = ui.frame(page, fill="x", pady=(s(12), 0))
         for text, var in (("Close Steam first", self.close_steam_var),
