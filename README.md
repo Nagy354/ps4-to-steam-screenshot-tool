@@ -46,8 +46,9 @@ folders onto. The old bugs that made it unreliable are fixed:
 
 ## Using it
 
-1. **Get `PS4ToSteamTool.exe`** - either grab it from a Release on this
-   repo, or build it yourself in about a minute (see below).
+1. **Get `PS4ToSteamTool.exe`** - either download it from the
+   [Releases page](https://github.com/Nagy354/ps4-to-steam-screenshot-tool/releases)
+   (use v1.1.0 or newer), or build it yourself in about a minute (see below).
 2. **Copy your PS4 screenshots** into a single folder on your PC. Keep
    the original filenames - the tool reads the date from them (works
    with the standard PS4 transfer names like
@@ -88,9 +89,8 @@ That installs Pillow, piexif, and PyInstaller, and produces a single
 anywhere, it's fully self-contained.
 
 Every push also runs the tests and builds the `.exe` on a Windows
-machine with GitHub Actions. To grab a ready-made build, open the
-**Actions** tab, pick the latest green run, and download
-`PS4ToSteamTool` under **Artifacts**.
+machine with GitHub Actions, and tagged versions are published on the
+Releases page.
 
 ### Trying it without Steam or a PS4
 
