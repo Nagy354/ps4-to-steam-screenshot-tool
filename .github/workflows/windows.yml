@@ -28,12 +28,29 @@ jobs:
         run: python tests/test_gui_smoke.py
 
       - name: Build PS4ToSteamTool.exe
-        run: python -m PyInstaller --onefile --windowed --name PS4ToSteamTool ps4_to_steam_gui.py
+        run: python -m PyInstaller --onefile --windowed --icon assets/icon.ico --name PS4ToSteamTool ps4_to_steam_gui.py
 
+      - name: Open the finished .exe and take a picture of it
+        shell: pwsh
+        run: |
+          $app = Start-Process dist/PS4ToSteamTool.exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) { throw "PS4ToSteamTool.exe closed by itself (exit code $($app.ExitCode))" }
+          $window = Get-Process PS4ToSteamTool | Where-Object MainWindowTitle | Select-Object -First 1
+          if (-not $window) { throw "PS4ToSteamTool.exe did not open a window" }
+          Write-Host "Window: $($window.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/dist/window.png")
+          Get-Process PS4ToSteamTool | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with:
           name: PS4ToSteamTool
-          path: dist/PS4ToSteamTool.exe
+          path: |
+            dist/PS4ToSteamTool.exe
+            dist/window.png
 
       # Pushing a version tag (e.g. v1.1.0) publishes the tested .exe as a release
       - name: Publish release

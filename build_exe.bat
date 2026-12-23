@@ -30,7 +30,7 @@ if errorlevel 1 (
 
 echo.
 echo Building PS4ToSteamTool.exe ...
-python -m PyInstaller --onefile --windowed --name PS4ToSteamTool ps4_to_steam_gui.py
+python -m PyInstaller --onefile --windowed --icon assets/icon.ico --name PS4ToSteamTool ps4_to_steam_gui.py
 if errorlevel 1 (
     echo [ERROR] PyInstaller failed - see the messages above.
     pause

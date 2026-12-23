@@ -1,14 +1,10 @@
 """Headless smoke test: build the App, poke a few widgets/methods, destroy it."""
 import sys
+import time
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import ps4_to_steam_gui as gui
-
-# messagebox.showerror opens a real modal dialog that blocks forever with
-# no user present to dismiss it - stub it out for this headless test.
-gui.messagebox.showerror = lambda *a, **k: None
 
 app = gui.App()
 app.update()
@@ -19,7 +15,8 @@ _ = app.user_id_combo["values"]  # just confirm this doesn't raise
 # exercise validation path without a real Steam folder
 app.app_id_var.set("not-a-number")
 ok = app._validate_inputs()
-assert ok is False, "non-numeric app id should fail validation"
+assert ok is False, "a missing folder should fail validation"
+assert app.status_var.get(), "the problem should be shown in the window"
 
 app.app_id_var.set("268910")
 app.user_id_var.set("12345678")
@@ -27,6 +24,20 @@ app.steam_path_var.set("/tmp/ps4_test/Steam")
 app.source_folder_var.set("/tmp/ps4_test/source")
 ok2 = app._validate_inputs()
 assert ok2 is True, f"valid inputs should pass validation, got {ok2}"
+
+app.app_id_var.set("not-a-number")
+assert app._validate_inputs() is False, "non-numeric app id should fail validation"
+assert "App ID" in app.status_var.get()
+
+# previews: the pictures from the folder show up with the date from their name
+end = time.time() + 10
+app._scan()
+while time.time() < end and len(app._previews) < min(app._file_count or 1, gui.MAX_PREVIEWS):
+    app.update()
+    app._drain_log_queue(reschedule=False)
+    time.sleep(0.02)
+assert app._file_count and app._previews, "the folder's pictures should be found and previewed"
+assert any(image for image, _date, _dated in app._previews), "at least one preview should load"
 
 app._log("hello from smoke test")
 app._log_queue.put(("progress", 3, 4))
