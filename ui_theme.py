@@ -58,8 +58,10 @@ class Theme:
         self.k = min(self.k, root.winfo_screenheight() * .9 / size[1], root.winfo_screenwidth() * .96 / size[0])
 
         families = set(tkfont.families(root))
-        pick = lambda *names: next((n for n in names if n in families), names[-1])
-        self.sans = pick("Segoe UI", "Open Sans", "DejaVu Sans")
+        real = lambda n: n in families and tkfont.Font(root, family=n, size=12).actual("family") == n
+        pick = lambda *names: next((n for n in names if real(n)), names[-1])
+        # "Segoe UI Variable" is the Windows 11 system font; Windows 10 only has "Segoe UI"
+        self.sans = pick("Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Open Sans", "DejaVu Sans")
         self.mono = pick("Cascadia Mono", "Consolas", "DejaVu Sans Mono")
 
         self._logo = {n: tk.PhotoImage(master=root, data=d) for n, d in (logo or {}).items()}
@@ -92,11 +94,9 @@ class Theme:
         r.minsize(self.s(min_width), self.s(min_height))
 
     def rounded(self, size: float, radius: float, fill: str, behind: str,
-                border: str | None = None, bw: float = 1.0, mark=None,
-                cut: bool = False) -> tk.PhotoImage:
+                border: str | None = None, bw: float = 1.0, mark=None) -> tk.PhotoImage:
         """A smooth rounded square, used as a stretchable background. `mark(x, y)`
-        can return 0..1 to draw a tick or dot in `on_accent` on top. `cut` leaves the
-        corners transparent, for drawing over other things."""
+        can return 0..1 to draw a tick or dot in `on_accent` on top."""
         n, r, b = self.s(size), radius * self.k, max(1.0, bw * self.k)
         img = tk.PhotoImage(master=self.root, width=n, height=n)
         half, rows = n / 2, []
@@ -120,11 +120,6 @@ class Theme:
                 row.append(mix(behind, c, outer))
             rows.append("{" + " ".join(row) + "}")
         img.put(" ".join(rows))
-        if cut:
-            for y, row in enumerate(rows):
-                for x, c in enumerate(row[1:-1].split()):
-                    if c == behind:
-                        img.transparency_set(x, y, True)
         self._images.append(img)
         return img
 

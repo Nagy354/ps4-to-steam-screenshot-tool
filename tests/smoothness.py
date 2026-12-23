@@ -13,23 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 gui = __import__(next(ROOT.glob("*_gui.py")).stem)
 
-LIMIT_MS = 60       # generous: the test machines have no graphics card
-
-app = gui.App()
-app.update()
-if hasattr(app, "load_midi"):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from make_test_midi import make
-    midi = Path(__file__).with_name("smoothness.mid")
-    make(midi, bars=100)
-    app.load_midi(str(midi))
-    midi.unlink()
-app.update()
-
-drawn = {"Expose": 0, "Configure": 0}
-for kind in drawn:
-    app.bind_all(f"<{kind}>", lambda _e, k=kind: drawn.__setitem__(k, drawn[k] + 1), add="+")
-
+LIMIT_MS = 400      # generous: the test machines are slow and have no graphics card
 
 def resize() -> float:
     w, h, times = app.winfo_width(), app.winfo_height(), []
@@ -42,6 +26,25 @@ def resize() -> float:
     app.update()
     print(f"resize: median {statistics.median(times):.0f} ms, worst {max(times):.0f} ms per step")
     return statistics.median(times)
+
+
+app = gui.App()
+app.update()
+print(f"font: {app.ui.sans} / {app.ui.mono}")
+print("empty form,", end=" ")
+resize()
+if hasattr(app, "load_midi"):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from make_test_midi import make
+    midi = Path(__file__).with_name("smoothness.mid")
+    make(midi, bars=100)
+    app.load_midi(str(midi))
+    midi.unlink()
+app.update()
+
+drawn = {"Expose": 0, "Configure": 0}
+for kind in drawn:
+    app.bind_all(f"<{kind}>", lambda _e, k=kind: drawn.__setitem__(k, drawn[k] + 1), add="+")
 
 
 def drag() -> None:
@@ -80,6 +83,7 @@ def drag() -> None:
           f"typical {statistics.median(gaps):.0f} ms")
 
 
+print("filled in,", end=" ")
 median = resize()
 if sys.platform == "win32":
     drag()

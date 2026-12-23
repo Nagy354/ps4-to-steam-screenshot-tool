@@ -28,7 +28,7 @@ jobs:
         run: python tests/test_gui_smoke.py
 
       - name: Smoothness (resizes and drags the real window)
-        run: python tests/smoothness.py
+        run: python tests/smoothness.py --strict
       - name: Build PS4ToSteamTool.exe
         run: python -m PyInstaller --onefile --windowed --icon assets/icon.ico --name PS4ToSteamTool ps4_to_steam_gui.py
 
