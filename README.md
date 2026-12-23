@@ -51,7 +51,7 @@ folders onto. The old bugs that made it unreliable are fixed:
 
 1. **Get `PS4ToSteamTool.exe`** - either download it from the
    [Releases page](https://github.com/Nagy354/ps4-to-steam-screenshot-tool/releases)
-   (use v1.1.0 or newer), or build it yourself in about a minute (see below).
+   (use the newest one), or build it yourself in about a minute (see below).
 2. **Copy your PS4 screenshots** into a single folder on your PC. Keep
    the original filenames - the tool reads the date from them (works
    with the standard PS4 transfer names like
