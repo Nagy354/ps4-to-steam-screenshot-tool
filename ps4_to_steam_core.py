@@ -42,6 +42,7 @@ import ctypes
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -56,8 +57,14 @@ SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
 THUMBNAIL_BOX = (200, 112)
 CONFIG_FILENAME = "ps4_to_steam_config.json"
 
-_DATE_RE_14 = re.compile(r"(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})")
-_DATE_RE_8 = re.compile(r"(20\d{2})(\d{2})(\d{2})")
+# Tried in this order; the ones without a time get noon
+_DATE_PATTERNS = [re.compile(p) for p in (
+    r"(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})",                                       # 20220708155658 (PS4)
+    r"(20\d{2})[-_.](\d{2})[-_.](\d{2})[-_. T]{1,3}(\d{2})[-_.:](\d{2})[-_.:](\d{2})",       # 2022-07-08 15-56-58
+    r"(20\d{2})(\d{2})(\d{2})[-_ T](\d{2})(\d{2})(\d{2})(?!\d)",                            # 20220708_155658
+    r"(20\d{2})(\d{2})(\d{2})",                                                            # 20220708
+    r"(20\d{2})[-_.](\d{2})[-_.](\d{2})",                                                  # 2022-07-08
+)]
 
 
 # --------------------------------------------------------------------------
@@ -67,28 +74,22 @@ _DATE_RE_8 = re.compile(r"(20\d{2})(\d{2})(\d{2})")
 def extract_date_from_filename(filename: str, fallback: Optional[datetime] = None) -> datetime:
     """Find a plausible date/time embedded in a screenshot filename.
 
-    Tries a full 14-digit YYYYMMDDHHMMSS run first (what PS4 share
-    transfers typically embed), then an 8-digit YYYYMMDD run. Any digit
-    run that doesn't form a valid calendar date/time is skipped rather
-    than accepted blindly. Falls back to `fallback` (or now) if nothing
-    valid is found anywhere in the name.
+    A full date and time is tried first (what PS4 transfers embed), then a
+    date alone. Digits that don't form a real calendar date are skipped
+    rather than accepted blindly. Falls back to `fallback` (or now) if
+    nothing valid is found anywhere in the name.
     """
     stem = Path(filename).stem
-
-    for match in _DATE_RE_14.finditer(stem):
-        year, month, day, hour, minute, second = (int(g) for g in match.groups())
-        try:
-            return datetime(year, month, day, hour, minute, second)
-        except ValueError:
-            continue
-
-    for match in _DATE_RE_8.finditer(stem):
-        year, month, day = (int(g) for g in match.groups())
-        try:
-            return datetime(year, month, day, 12, 0, 0)
-        except ValueError:
-            continue
-
+    for pattern in _DATE_PATTERNS:
+        for start in range(len(stem)):
+            match = pattern.match(stem, start)
+            if not match:
+                continue
+            numbers = [int(g) for g in match.groups()]
+            try:
+                return datetime(*numbers) if len(numbers) == 6 else datetime(*numbers, 12)
+            except ValueError:
+                continue
     return fallback or datetime.now().replace(microsecond=0)
 
 
@@ -97,9 +98,13 @@ def extract_date_from_filename(filename: str, fallback: Optional[datetime] = Non
 # --------------------------------------------------------------------------
 
 def convert_to_jpeg(src_path: Path, dest_path: Path) -> None:
-    """Convert any supported image to a Steam-compatible JPEG."""
+    """Give Steam a JPEG. One that already is a JPEG is copied as it is, so it loses nothing."""
     with Image.open(src_path) as img:
-        if img.mode in ("RGBA", "P", "LA"):
+        img.load()                          # a damaged picture fails here, before anything is written
+        if img.format == "JPEG" and img.mode in ("RGB", "L"):
+            shutil.copyfile(src_path, dest_path)
+            return
+        if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
         img.save(dest_path, "JPEG", quality=95)
 
@@ -180,7 +185,7 @@ def _set_windows_creation_time(path: Path, dt: datetime) -> None:  # pragma: no 
         str(path), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, None,
         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None,
     )
-    if handle in (0, -1):
+    if handle in (None, wintypes.HANDLE(-1).value):     # couldn't open it
         return
     try:
         kernel32.SetFileTime(handle, ctypes.byref(filetime), None, ctypes.byref(filetime))
@@ -223,7 +228,7 @@ def list_userdata_ids(steam_path: Path) -> list[str]:
     userdata = Path(steam_path) / "userdata"
     if not userdata.is_dir():
         return []
-    ids = [p.name for p in userdata.iterdir() if p.is_dir() and p.name.isdigit()]
+    ids = [p.name for p in userdata.iterdir() if p.is_dir() and p.name.isdigit() and p.name != "0"]    # 0 isn't an account
     # Most-recently-used account first, since that's usually the one wanted.
     ids.sort(key=lambda i: (userdata / i).stat().st_mtime, reverse=True)
     return ids
@@ -333,6 +338,7 @@ def process_folder(
     results: list[ConversionResult] = []
     total = len(files)
     for i, src in enumerate(files, start=1):
+        made: list[Path] = []
         try:
             dt = extract_date_from_filename(src.name)
             new_name = steam_filename(dt, screenshots_dir)
@@ -340,6 +346,7 @@ def process_folder(
 
             full_path = screenshots_dir / new_name
             thumb_path = thumbnails_dir / new_name
+            made = [full_path, thumb_path]
 
             convert_to_jpeg(src, full_path)
             make_thumbnail(full_path, thumb_path)
@@ -351,6 +358,8 @@ def process_folder(
             log(f"[OK] {src.name} -> {new_name}  (date: {date_str})")
             results.append(ConversionResult(src, full_path, True))
         except Exception as exc:  # noqa: BLE001 - surface every failure to the user
+            for half_done in made:
+                half_done.unlink(missing_ok=True)
             log(f"[ERROR] {src.name}: {exc}")
             results.append(ConversionResult(src, None, False, str(exc)))
         if progress:

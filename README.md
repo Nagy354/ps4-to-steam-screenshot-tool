@@ -9,7 +9,8 @@ It renames files to Steam's own `YYYYMMDDHHMMSS_N.jpg` scheme (e.g.
 `20220708155658_1.jpg`), generates the
 200x112 thumbnail Steam requires, and sets the file's Date Created /
 Date Modified and EXIF "Date Taken" to match the date embedded in the
-original PS4 filename.
+original PS4 filename. JPG screenshots are copied as they are, so they
+lose no quality; PNG and BMP files are converted.
 
 ![The window shows the screenshots as a strip of film, with the date it found burnt into each picture in orange digits](assets/screenshot.png)
 

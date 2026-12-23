@@ -36,6 +36,13 @@ cases = {
     "Screenshot_20220708155658_1.jpg": datetime(2022, 7, 8, 15, 56, 58),  # old tool broke on this
     "IMG-20220708-WA0001.jpg": datetime(2022, 7, 8, 12, 0, 0),
     "20200101190533.jpg": datetime(2020, 1, 1, 19, 5, 33),
+    "Bloodborne\u2122_20211119213012.jpg": datetime(2021, 11, 19, 21, 30, 12),
+    "FIFA 2021_20211119213012.jpg": datetime(2021, 11, 19, 21, 30, 12),          # the year in the title isn't the date
+    "Game Screenshot 2022.07.08 - 15.56.58.01.png": datetime(2022, 7, 8, 15, 56, 58),
+    "2022-07-08_15-56-58.png": datetime(2022, 7, 8, 15, 56, 58),
+    "20220708_155658.jpg": datetime(2022, 7, 8, 15, 56, 58),
+    "shot 2022-07-08.png": datetime(2022, 7, 8, 12, 0, 0),
+    "Level 20991399.jpg": None,                                                 # digits, but not a date
     "vacation photo.jpg": None,  # no date -> fallback used, just check it doesn't crash
 }
 for name, expected in cases.items():
@@ -86,6 +93,10 @@ check("filenames match Steam format YYYYMMDDHHMMSS_N.jpg", all(
 same_sec = sorted(n for n in out_files if n.startswith("20220709090000"))
 check(f"same-second files got _1 and _2: {same_sec}", same_sec == ["20220709090000_1.jpg", "20220709090000_2.jpg"])
 
+# a JPEG keeps every pixel: it's copied, not compressed a second time
+with Image.open(SOURCE / "Screenshot_20220708155658.jpg") as before, Image.open(screenshots_dir / "20220708155658_1.jpg") as after:
+    check("a JPEG screenshot keeps its exact pixels", before.tobytes() == after.tobytes())
+
 # thumbnail size check
 sample_thumb = next(thumbs_dir.glob("*.jpg"))
 with Image.open(sample_thumb) as im:
@@ -117,6 +128,21 @@ check(
     f"second run adds new files instead of overwriting (before={len(out_files)}, after={len(out_files_after)})",
     len(out_files_after) == len(out_files) + 4,
 )
+
+# ---------------------------------------------------------------- damaged picture
+damaged = TMP / "damaged"
+damaged.mkdir()
+good = (SOURCE / "Screenshot_20220708155658.jpg").read_bytes()
+(damaged / "Broken_20230101101010.jpg").write_bytes(good[: len(good) // 2])
+(damaged / "Fine_20230101101011.png").write_bytes((SOURCE / "random_shot.png").read_bytes())
+mixed = core.process_folder(damaged, STEAM, USER_ID, "111", log=print)
+check("a damaged picture is reported and the next one still works", [r.ok for r in mixed] == [False, True])
+left = sorted(p.name for p in core.build_screenshots_dir(STEAM, USER_ID, "111").rglob("*.jpg"))
+check(f"and it leaves nothing behind in Steam's folder: {left}", left == ["20230101101011_1.jpg"] * 2)
+
+# ---------------------------------------------------------------- user list
+(STEAM / "userdata" / "0").mkdir(parents=True, exist_ok=True)
+check("the 0 folder isn't offered as an account", core.list_userdata_ids(STEAM) == [USER_ID])
 
 # ---------------------------------------------------------------- empty folder warning
 empty_dir = TMP / "empty"
