@@ -238,11 +238,11 @@ class Theme:
         st.layout("Horizontal.TProgressbar", [("Slim.Horizontal.trough", {"sticky": "ew", "children": [
             ("Slim.Horizontal.pbar", {"side": "left", "sticky": ""})]})])
         st.configure("Horizontal.TProgressbar", background=p["bg"], borderwidth=0)
-        thumb = self.rounded(8, 4, mix(field, p["text"], .28), field)
-        none = self.rounded(8, 4, field, field)      # nothing to scroll
-        hot = self.rounded(8, 4, mix(field, p["text"], .45), field)
-        for way in ("Vertical", "Horizontal"):
-            st.element_create(f"Slim.{way}.thumb", "image", thumb, ("disabled", none), ("active", hot), border=s(4) - 1, sticky="nsew")
+        for way, middle in (("Vertical", (2, 240)), ("Horizontal", (900, 2))):
+            thumb, hot, none = (self._wide(self.rounded(8, 4, mix(field, p["text"], t), field), s(4) - 1, *middle)
+                                for t in (.28, .45, 0))           # none: nothing to scroll
+            st.element_create(f"Slim.{way}.thumb", "image", thumb, ("disabled", none), ("active", hot),
+                              border=s(4) - 1, padding=0, width=s(8), height=s(8), sticky="nsew")
             st.layout(f"{way}.TScrollbar", [(f"{way}.Scrollbar.trough", {"sticky": "nsew", "children": [
                 (f"Slim.{way}.thumb", {"expand": "1", "sticky": "nsew"})]})])
             st.configure(f"{way}.TScrollbar", troughcolor=field, background=field, borderwidth=0,
