@@ -128,6 +128,27 @@ class Theme:
         self._images.append(img)
         return img
 
+    def _wide(self, img: tk.PhotoImage, border: int, w: int, h: int) -> tk.PhotoImage:
+        """The same rounded square with a much larger middle. ttk fills a widget by
+        stamping the middle of its image over and over, so a tiny middle means
+        thousands of stamps for one card, and a window that lags."""
+        n = img.width()
+        big = tk.PhotoImage(master=self.root, width=2 * border + self.s(w), height=2 * border + self.s(h))
+        cuts = lambda total: ((0, border), (border, total - border), (total - border, total))
+        for (sx1, sx2), (x1, x2) in zip(cuts(n), cuts(big.width())):
+            for (sy1, sy2), (y1, y2) in zip(cuts(n), cuts(big.height())):
+                self.root.tk.call(big, "copy", img, "-from", sx1, sy1, sx2, sy2, "-to", x1, y1, x2, y2)
+        self._images.append(big)
+        return big
+
+    def _box(self, name: str, size: int, border: int, middle: tuple, base: tuple, **states) -> None:
+        """Register a stretchable background. `base` and each state are arguments for
+        rounded() after the size; `middle` is about how large the widget usually gets."""
+        b = self.s(border)
+        image = lambda look: self._wide(self.rounded(size, *look), b, *middle)
+        self.st.element_create(name, "image", image(base), *[(k, image(v)) for k, v in states.items()],
+                               border=b, padding=0, width=2 * b + 1, height=2 * b + 1, sticky="nsew")
+
     # ---------------------------------------------------------------- style
     def _style(self) -> None:
         p, s, root = self.p, self.s, self.root
@@ -142,8 +163,7 @@ class Theme:
                      selectbackground=p["accent"], selectforeground=p["on_accent"])
 
         # cards
-        st.element_create("Card.bg", "image", self.rounded(32, 12, card, p["bg"], p["line"]),
-                          border=s(13), padding=0, sticky="nsew")
+        self._box("Card.bg", 32, 13, (820, 200), (12, card, p["bg"], p["line"]))
         st.layout("Card.TFrame", [("Card.bg", {"sticky": "nsew"})])
         st.configure("In.TFrame", background=card)
 
@@ -157,10 +177,8 @@ class Theme:
 
         # entries and dropdowns
         line, focus = mix(p["line"], p["text"], .12), p["accent"]
-        normal = self.rounded(26, 7, field, card, line)
-        focused = self.rounded(26, 7, field, card, focus, 1.6)
         for el in ("Round.field", "RoundCombo.field"):
-            st.element_create(el, "image", normal, ("focus", focused), border=s(9), padding=0, sticky="nsew")
+            self._box(el, 26, 9, (640, 16), (7, field, card, line), focus=(7, field, card, focus, 1.6))
         pad = (s(11), s(6), s(11), s(7))
         st.layout("TEntry", [("Round.field", {"sticky": "nsew", "children": [
             ("Entry.padding", {"sticky": "nsew", "children": [("Entry.textarea", {"sticky": "nsew"})]})]})])
@@ -182,13 +200,9 @@ class Theme:
             hover, press = mix(fill, "#ffffff", .12), mix(fill, "#000000", .15)
             off = mix(fill, behind, .65)
             ring = mix(p["accent"], "#ffffff", .55)
-            st.element_create(
-                element, "image", self.rounded(28, 8, fill, behind, border),
-                ("disabled", self.rounded(28, 8, off, behind, None)),
-                ("pressed", self.rounded(28, 8, press, behind, border)),
-                ("active", self.rounded(28, 8, hover, behind, border)),
-                ("focus", self.rounded(28, 8, fill, behind, ring, 1.6)),
-                border=s(10), padding=0, sticky="nsew")
+            self._box(element, 28, 10, (170, 20), (8, fill, behind, border),
+                      disabled=(8, off, behind, None), pressed=(8, press, behind, border),
+                      active=(8, hover, behind, border), focus=(8, fill, behind, ring, 1.6))
             st.layout(style, [(element, {"sticky": "nsew", "children": [
                 ("Button.padding", {"sticky": "nsew", "children": [("Button.label", {"sticky": "nsew"})]})]})])
             st.configure(style, foreground=text, background=fill, font=self.font(size, weight),
@@ -223,8 +237,9 @@ class Theme:
 
         # progress bar and scrollbar
         for part, colour in (("trough", mix(p["bg"], p["text"], .11)), ("pbar", p["accent"])):
-            st.element_create(f"Slim.Horizontal.{part}", "image", self.rounded(6, 3, colour, p["bg"]),
-                              border=s(3) - 1, padding=0, sticky="ew")
+            flat = self.rounded(6, 3, colour, p["bg"])
+            st.element_create(f"Slim.Horizontal.{part}", "image", self._wide(flat, s(3) - 1, 480, 2),
+                              border=s(3) - 1, padding=0, width=2 * s(3), height=s(6), sticky="ew")
         st.layout("Horizontal.TProgressbar", [("Slim.Horizontal.trough", {"sticky": "ew", "children": [
             ("Slim.Horizontal.pbar", {"side": "left", "sticky": ""})]})])
         st.configure("Horizontal.TProgressbar", background=p["bg"], borderwidth=0)
@@ -288,8 +303,7 @@ class Theme:
         p, s = self.p, self.s
         name = "Log.TFrame"
         if "Log.bg" not in self.st.element_names():
-            self.st.element_create("Log.bg", "image", self.rounded(32, 12, p["field"], p["bg"], p["line"]),
-                                   border=s(13), padding=0, sticky="nsew")
+            self._box("Log.bg", 32, 13, (820, 260), (12, p["field"], p["bg"], p["line"]))
             self.st.layout(name, [("Log.bg", {"sticky": "nsew"})])
         frame = ttk.Frame(parent, style=name, padding=(s(14), s(10), s(8), s(10)))
         frame.pack(fill="both", expand=True)
