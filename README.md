@@ -1,6 +1,6 @@
 # <img src="assets/logo.png" width="40" align="top" alt=""> PS4-to-Steam Screenshot Tool
 
-*Built July 2025 as a batch script · rewritten as a Python app August 2026*
+*Built in July 2025 as a batch script, rewritten as a Python app in August 2026*
 
 A tool to convert screenshots from your PS4 into the format Steam's
 screenshot uploader expects, while preserving the original "Date Taken."
@@ -11,7 +11,7 @@ It renames files to Steam's own `YYYYMMDDHHMMSS_N.jpg` scheme (e.g.
 Date Modified and EXIF "Date Taken" to match the date embedded in the
 original PS4 filename.
 
-![The tool with a folder of screenshots loaded, each shown with its detected date](assets/screenshot.png)
+![The window shows the screenshots as a strip of film, with the date it found burnt into each picture in orange digits](assets/screenshot.png)
 
 ---
 
@@ -64,8 +64,9 @@ folders onto. The old bugs that made it unreliable are fixed:
    - Enter the game's Steam App ID - it's the number in the store URL,
      e.g. Cuphead's `store.steampowered.com/app/268910/` -> `268910`.
    - Browse to the folder of screenshots from step 2. The first few show
-     up as thumbnails with the date found in their name; a yellow "No date"
-     means that file will get today's date.
+     up on a strip of film, with the date found in their name stamped on the
+     picture like an old camera did. Dashes instead of a date mean that file
+     will get today's date.
 4. **Click Convert.** By default it closes Steam first (Steam locks its
    screenshot files while running), converts everything, then reopens
    Steam and opens the output folder so you can confirm the files are

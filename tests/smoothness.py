@@ -30,7 +30,7 @@ def resize() -> float:
 
 app = gui.App()
 app.update()
-print(f"font: {app.ui.sans} / {app.ui.mono}")
+print(f"font: {app.ui.family}")
 print("empty form,", end=" ")
 resize()
 if hasattr(app, "load_midi"):
